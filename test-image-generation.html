@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图像生成测试</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .image-preview {
+            width: 100%;
+            max-width: 400px;
+            border-radius: 8px;
+            margin: 16px 0;
+        }
+        .btn {
+            background: #0ea5e9;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 8px 8px 8px 0;
+        }
+        .btn:hover {
+            background: #0284c7;
+        }
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 16px;
+            background: #f0f9ff;
+            border-radius: 8px;
+            border-left: 4px solid #0ea5e9;
+        }
+        .error {
+            background: #fef2f2;
+            border-left-color: #ef4444;
+            color: #dc2626;
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #0ea5e9;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 16px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 图像生成测试</h1>
+        
+        <div>
+            <h3>测试图片</h3>
+            <img id="testImage" src="./image.png" class="image-preview" alt="测试图片">
+        </div>
+
+        <div style="margin-top: 20px;">
+            <h3>选择风格</h3>
+            <select id="styleSelect" style="padding: 8px 16px; font-size: 16px; border-radius: 8px; border: 1px solid #ddd;">
+                <option value="oil-painting">油画艺术</option>
+                <option value="watercolor">水彩梦幻</option>
+                <option value="ink-wash">国风水墨</option>
+                <option value="cyberpunk">赛博朋克</option>
+                <option value="vintage-film">复古胶片</option>
+                <option value="anime">动漫二次元</option>
+                <option value="sketch">铅笔素描</option>
+                <option value="pixel-art">像素复古</option>
+            </select>
+        </div>
+
+        <div style="margin-top: 20px;">
+            <button class="btn" id="testBtn" onclick="testImageGeneration()">
+                测试图生图
+            </button>
+            <button class="btn" onclick="testDirectAPI()">
+                直接测试 API
+            </button>
+        </div>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        // API 配置
+        const API_KEY = 'sk-0adecb47d78b40e0b24b445430dce33c';
+        const BASE_URL = '/api/dashscope/compatible-mode/v1';
+
+        // 风格提示词
+        const STYLE_PROMPTS = {
+            'oil-painting': 'Transform this photo into an oil painting style. Keep the person\'s face, expression, and pose completely unchanged. Apply rich brushstrokes, vibrant colors, and artistic texture.',
+            'watercolor': 'Transform this photo into a watercolor painting style. Keep the person\'s face, expression, and pose completely unchanged. Apply soft watercolor washes, gentle color bleeding.',
+            'ink-wash': 'Transform this photo into a traditional Chinese ink wash painting style. Keep the person\'s face, expression, and pose completely unchanged. Apply ink wash techniques.',
+            'cyberpunk': 'Transform this photo into a cyberpunk style. Keep the person\'s face, expression, and pose completely unchanged. Apply neon lighting, futuristic atmosphere.',
+            'vintage-film': 'Transform this photo into a vintage film photography style. Keep the person\'s face, expression, and pose completely unchanged. Apply film grain, warm sepia tones.',
+            'anime': 'Transform this photo into an anime/manga art style. Keep the person\'s face structure, expression, and pose completely unchanged. Apply anime aesthetics.',
+            'sketch': 'Transform this photo into a pencil sketch style. Keep the person\'s face, expression, and pose completely unchanged. Apply pencil strokes, cross-hatching.',
+            'pixel-art': 'Transform this photo into a pixel art style. Keep the person\'s face, expression, and pose completely unchanged. Apply pixelation effect.'
+        };
+
+        async function testImageGeneration() {
+            const btn = document.getElementById('testBtn');
+            const result = document.getElementById('result');
+            const style = document.getElementById('styleSelect').value;
+            
+            btn.disabled = true;
+            result.innerHTML = '<div class="result">正在加载图片...<span class="loading"></span></div>';
+
+            try {
+                // 加载图片并转为 base64
+                const img = document.getElementById('testImage');
+                const canvas = document.createElement('canvas');
+                canvas.width = img.naturalWidth || 1024;
+                canvas.height = img.naturalHeight || 1024;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                const base64Image = canvas.toDataURL('image/jpeg', 0.9);
+                
+                result.innerHTML = '<div class="result">正在发送请求...<span class="loading"></span></div>';
+                
+                // 发送请求
+                const response = await fetch(`${BASE_URL}/services/aigc/image2image/generation`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        model: 'wanx2.1-i2i-plus',
+                        input: {
+                            image: base64Image.replace(/^data:image\/\w+;base64,/, ''),
+                            prompt: STYLE_PROMPTS[style],
+                        },
+                        parameters: {
+                            style: style,
+                            n: 1,
+                        },
+                    }),
+                });
+
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error?.message || `HTTP ${response.status}`);
+                }
+
+                if (data.output?.url) {
+                    result.innerHTML = `
+                        <div class="result">
+                            <h3>✅ 生成成功！</h3>
+                            <img src="${data.output.url}" class="image-preview" alt="生成的图片">
+                            <p><a href="${data.output.url}" target="_blank">查看原图</a></p>
+                            <pre>${JSON.stringify(data, null, 2)}</pre>
+                        </div>
+                    `;
+                } else if (data.output?.task_id) {
+                    result.innerHTML = `
+                        <div class="result">
+                            <h3>⏳ 任务已提交</h3>
+                            <p>任务ID: ${data.output.task_id}</p>
+                            <p>请稍后查询任务状态</p>
+                            <pre>${JSON.stringify(data, null, 2)}</pre>
+                        </div>
+                    `;
+                } else {
+                    throw new Error('响应中没有图片URL');
+                }
+            } catch (error) {
+                result.innerHTML = `
+                    <div class="result error">
+                        <h3>❌ 错误</h3>
+                        <p>${error.message}</p>
+                        <pre>${error.stack}</pre>
+                    </div>
+                `;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function testDirectAPI() {
+            const result = document.getElementById('result');
+            result.innerHTML = '<div class="result">正在测试 API...<span class="loading"></span></div>';
+
+            try {
+                // 测试文生图 API
+                const response = await fetch(`${BASE_URL}/services/aigc/text2image/image-synthesis`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        model: 'wanx2.1-t2i-plus',
+                        input: {
+                            prompt: '一只可爱的猫咪，油画风格',
+                        },
+                        parameters: {
+                            n: 1,
+                            size: '1024*1024',
+                        },
+                    }),
+                });
+
+                const data = await response.json();
+                
+                result.innerHTML = `
+                    <div class="result">
+                        <h3>API 响应</h3>
+                        <p>状态: ${response.status}</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    </div>
+                `;
+            } catch (error) {
+                result.innerHTML = `
+                    <div class="result error">
+                        <h3>❌ API 错误</h3>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
